@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>心动工作点：从入门到芯片冒烟 · Day 0~1 试玩版</title>
+  <link rel="stylesheet" href="style.css?v=9" />
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <!-- 背景层 -->
+      <div id="bg-layer">
+        <img id="bg-img" src="assets/bg/lab_304_night.jpg?v=7" alt="304 综合实验室" />
+        <div id="bg-tint"></div>
+        <div id="bg-vignette"></div>
+      </div>
+
+      <!-- 粒子与屏幕特效层（青烟 / 电流闪烁 / 压迫红光） -->
+      <canvas id="fx-canvas" width="1280" height="720"></canvas>
+      <div id="flash-overlay"></div>
+
+      <!-- 角色立绘层 -->
+      <div id="sprite-layer">
+        <div class="sprite-slot slot-left" id="slot-left">
+          <img id="sprite-left" alt="" />
+        </div>
+        <div class="sprite-slot slot-center" id="slot-center">
+          <img id="sprite-center" alt="" />
+        </div>
+        <div class="sprite-slot slot-right" id="slot-right">
+          <img id="sprite-right" alt="" />
+        </div>
+      </div>
+
+      <!-- 伍哥微信语音悬浮窗 -->
+      <div id="voice-call-widget" class="hidden">
+        <div class="voice-avatar-wrap">
+          <img src="assets/sprites/wu_ge.png?v=7" alt="伍哥 NE555" />
+          <span class="voice-ring"></span>
+        </div>
+        <div class="voice-info">
+          <div class="voice-name">伍哥（宿舍义父 · NE555）</div>
+          <div class="voice-status"><span class="dot-live"></span>语音通话中 · 00:42</div>
+        </div>
+      </div>
+
+      <!-- 顶部实时双通道示波器 HUD -->
+      <header id="osc-hud" class="hud-dimmed">
+        <div class="osc-left">
+          <div class="osc-badge">DSO-304 · DUAL CH</div>
+          <div class="osc-metrics">
+            <span class="metric ch1">CH1 林莫 <strong id="hud-linmo">50</strong>%</span>
+            <span class="metric ch2">CH2 苏迪 <strong id="hud-sudi">50</strong>%</span>
+            <span class="metric gnd" id="hud-gnd">GND: 未共地</span>
+            <span class="metric latch" id="hud-latch">LATCH: 0/3</span>
+          </div>
+        </div>
+        <div class="osc-screen-wrap">
+          <canvas id="osc-canvas" width="360" height="58"></canvas>
+          <span class="osc-mode-tag" id="osc-mode-tag">50Hz 杂波</span>
+        </div>
+        <div class="osc-right">
+          <div class="osc-clock" id="hud-countdown">03:14:00</div>
+          <div class="osc-chapter" id="hud-chapter">Day 0 · 序章</div>
+        </div>
+      </header>
+
+      <!-- 选项容器 -->
+      <div id="choices-layer" class="hidden"></div>
+
+      <!-- 底部 Galgame 对话框 -->
+      <section id="dialogue-shell" class="hidden">
+        <div id="nameplate" class="hidden">
+          <span class="nameplate-dot"></span>
+          <span id="speaker-name"></span>
+          <span id="speaker-tag"></span>
+        </div>
+        <div id="dialogue-box" title="点击或按空格/回车继续">
+          <p id="dialogue-text"></p>
+          <span id="advance-cursor" class="hidden">▼</span>
+        </div>
+        <nav id="control-bar">
+          <button class="ctrl-btn" id="btn-save" title="烧录当前进度至本地 EEPROM">烧录 EEPROM</button>
+          <button class="ctrl-btn" id="btn-load" title="从 EEPROM 异步复位读档">异步复位</button>
+          <button class="ctrl-btn" id="btn-auto" title="接入外部时钟自动播放">外部时钟</button>
+          <button class="ctrl-btn" id="btn-skip" title="超频模式（加快文字输出）">超频</button>
+          <button class="ctrl-btn" id="btn-log" title="查看示波器波形回放记录">波形回放</button>
+          <button class="ctrl-btn" id="btn-audio" title="开关配乐与音效">音频: 开</button>
+          <button class="ctrl-btn" id="btn-title" title="返回标题界面">主菜单</button>
+        </nav>
+      </section>
+
+      <!-- 交互小游戏 1：上电自检 & Q点调谐台（林莫线） -->
+      <div id="tuner-modal" class="modal-backdrop hidden">
+        <div class="modal-card tuner-card">
+          <div class="modal-header">
+            <span class="tag-pill gold">实操考核 · 上电前调谐</span>
+            <h2>304 实验室 · 静态工作点 (Q点) 调试台</h2>
+          </div>
+          <p class="tuner-desc">接好<strong>共地（GND）</strong>与<strong>去耦电容</strong>，再微调偏置电阻 <code>Rb</code>，把 CH1 金色正弦波调至<strong>无削顶、无削底的平滑线性放大区</strong>并点击合闸上电！</p>
+          <div class="tuner-canvas-wrap">
+            <canvas id="tuner-canvas" width="640" height="170"></canvas>
+            <div class="tuner-status-pill" id="tuner-status">状态：未共地 · 50Hz 强干扰</div>
+          </div>
+          <div class="tuner-controls">
+            <div class="toggle-row">
+              <label class="hw-switch">
+                <input type="checkbox" id="sw-gnd" />
+                <span class="hw-switch-ui"></span>
+                <span>接通共地线 (GND)</span>
+              </label>
+              <label class="hw-switch">
+                <input type="checkbox" id="sw-cap" />
+                <span class="hw-switch-ui"></span>
+                <span>焊上 0.1μF 去耦电容</span>
+              </label>
+            </div>
+            <div class="slider-row">
+              <div class="slider-label">
+                <span>偏置电阻 <code>Rb</code>（决定林莫的 Q 点位置）</span>
+                <strong id="rb-readout">120 kΩ · 截止失真</strong>
+              </div>
+              <input type="range" id="rb-slider" min="0" max="100" value="15" />
+              <div class="slider-ticks">
+                <span>截止区（太冷淡）</span>
+                <span class="sweet">★ 最佳线性 Q 点</span>
+                <span>饱和区（过热红温）</span>
+              </div>
+            </div>
+          </div>
+          <div class="tuner-actions">
+            <button class="primary-btn" id="btn-power-commit" disabled>合闸上电 · 同步起振</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 交互小游戏 2：苏迪专属逻辑门 & 低电平有效真值表调试台 -->
+      <div id="logic-modal" class="modal-backdrop hidden">
+        <div class="modal-card logic-card">
+          <div class="modal-header">
+            <span class="tag-pill cyan">实操考核 · 苏迪逻辑门控</span>
+            <h2>304 实验室 · 低电平有效真值表调试台</h2>
+          </div>
+          <p class="tuner-desc">拨动下方 3 枚硬件拨码开关，使组合逻辑 <code>Y = (A · B) · NOT(<span class="overline">EN</span>)</code> 输出高电平 <strong>1</strong>。注意：<code><span class="overline">EN</span></code> 是苏迪的<strong>低电平有效</strong>傲娇使能端——拨到 <code>0</code> 才是允许放行！</p>
+          <div class="logic-canvas-wrap">
+            <canvas id="logic-canvas" width="640" height="168"></canvas>
+            <div class="tuner-status-pill" id="logic-status">Y = 0 · 等待有效输入</div>
+          </div>
+          <div class="logic-workspace">
+            <div class="dip-panel">
+              <div class="dip-panel-title">DIP-3 硬件拨码开关</div>
+              <div class="dip-row">
+                <button type="button" class="dip-switch" id="dip-a" data-bit="0">
+                  <span class="dip-name">A · 模拟就绪</span>
+                  <span class="dip-track"><span class="dip-knob">0</span></span>
+                  <span class="dip-hint">高电平有效</span>
+                </button>
+                <button type="button" class="dip-switch" id="dip-b" data-bit="0">
+                  <span class="dip-name">B · 时钟同步</span>
+                  <span class="dip-track"><span class="dip-knob">0</span></span>
+                  <span class="dip-hint">高电平有效</span>
+                </button>
+                <button type="button" class="dip-switch is-high is-active-low" id="dip-en" data-bit="1">
+                  <span class="dip-name"><span class="overline">EN</span> · 苏迪使能</span>
+                  <span class="dip-track"><span class="dip-knob">1</span></span>
+                  <span class="dip-hint">低电平有效 (0=开)</span>
+                </button>
+              </div>
+            </div>
+            <div class="truth-panel">
+              <div class="dip-panel-title">实时真值表（当前状态高亮）</div>
+              <table class="truth-table" id="truth-table">
+                <thead>
+                  <tr><th>A</th><th>B</th><th><span class="overline">EN</span></th><th>¬<span class="overline">EN</span></th><th>Y</th></tr>
+                </thead>
+                <tbody id="truth-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="tuner-actions">
+            <button class="primary-btn cyan-btn" id="btn-logic-commit" disabled>🔒 锁定上升沿 · 点亮 LATCH 1</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 波形回放（对话历史）弹窗 -->
+      <div id="log-modal" class="modal-backdrop hidden">
+        <div class="modal-card log-card">
+          <div class="modal-header">
+            <span class="tag-pill cyan">WAVEFORM LOG</span>
+            <h2>示波器波形回放（对话记录）</h2>
+            <button class="close-btn" id="btn-close-log">✕</button>
+          </div>
+          <div id="log-list"></div>
+        </div>
+      </div>
+
+      <!-- 结局结算卡（BE0 / 序章通关 / Day 1 通关） -->
+      <div id="ending-modal" class="modal-backdrop hidden">
+        <div class="modal-card ending-card" id="ending-card">
+          <div class="ending-tag" id="ending-tag">BAD END 0</div>
+          <h2 id="ending-title">电子元件靠青烟工作（二周目）</h2>
+          <p id="ending-desc"></p>
+          <div class="ending-stats" id="ending-stats"></div>
+          <div class="ending-preview hidden" id="ending-preview">
+            <div class="preview-title" id="preview-title">下章预告</div>
+            <div class="preview-cast" id="preview-cast">
+              <div class="preview-chip">
+                <img src="assets/sprites/an_da.png?v=7" alt="安达" />
+                <span>安达 · ADC/DAC 学妹</span>
+              </div>
+              <div class="preview-chip">
+                <img src="assets/sprites/wu_ge.png?v=7" alt="伍哥" />
+                <span>伍哥 · NE555 宿舍义父</span>
+              </div>
+            </div>
+          </div>
+          <div class="ending-actions" id="ending-actions"></div>
+        </div>
+      </div>
+
+      <!-- 标题画面 -->
+      <div id="title-screen">
+        <div class="title-glow"></div>
+        <canvas id="title-wave-canvas" width="1280" height="220"></canvas>
+        <div class="title-hero-sprites">
+          <img class="title-char left" src="assets/sprites/lin_mo_smile.png?v=7" alt="林莫" />
+          <img class="title-char right" src="assets/sprites/su_di_smile.png?v=7" alt="苏迪" />
+        </div>
+        <div class="title-center">
+          <div class="title-eyebrow">ANALOG × DIGITAL VISUAL NOVEL DEMO</div>
+          <h1 class="title-main">心动工作点</h1>
+          <div class="title-sub">从入门到芯片冒烟 · Day 0 序章 + Day 1 实操版</div>
+          <div class="title-menu">
+            <button class="title-btn primary" id="btn-start-game">⚡ 上电启动 · 从 Day 0 开始</button>
+            <button class="title-btn day1-btn" id="btn-start-day1">🧪 直达 Day 1 · Multisim 100 分</button>
+            <button class="title-btn" id="btn-continue-game">💾 异步复位 · 读取 EEPROM</button>
+            <button class="title-btn subtle" id="btn-title-audio">🔊 CC0 配乐与音效：已开启</button>
+          </div>
+          <div class="title-hint">操作提示：点击画面 / 空格 / 回车推进剧情 · 含实时示波器、Q点调谐与逻辑门交互</div>
+        </div>
+      </div>
+
+      <!-- Toast 提示条 -->
+      <div id="toast" class="hidden"></div>
+    </div>
+  </div>
+
+  <script src="audio.js?v=8"></script>
+  <script src="oscilloscope.js?v=8"></script>
+  <script src="script.js?v=8"></script>
+  <script src="game.js?v=8"></script>
+</body>
+</html>
